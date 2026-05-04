@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Network Routing Simulator — DAA</title>
+<link rel="stylesheet" href="/static/css/style.css"/>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ═══ HEADER ════════════════════════════════════════ -->
+<header>
+  <div class="logo">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4F8EF7" stroke-width="2">
+      <circle cx="12" cy="12" r="3"/><circle cx="3" cy="5" r="2"/><circle cx="21" cy="5" r="2"/>
+      <circle cx="3" cy="19" r="2"/><circle cx="21" cy="19" r="2"/>
+      <line x1="5" y1="5.5" x2="10.2" y2="10.5"/><line x1="18.8" y1="5.5" x2="13.8" y2="10.5"/>
+      <line x1="5" y1="18.5" x2="10.2" y2="13.5"/><line x1="18.8" y1="18.5" x2="13.8" y2="13.5"/>
+    </svg>
+    Network Routing Simulator
+    <span class="badge">DAA</span>
+  </div>
+  <nav class="tabs">
+    <button class="tab active" data-tab="builder">Graph Builder</button>
+    <button class="tab" data-tab="simulate">Simulate</button>
+    <button class="tab" data-tab="compare">Compare</button>
+    <button class="tab" data-tab="benchmark">Benchmark</button>
+  </nav>
+</header>
+
+<div id="toast"></div>
+
+<!-- ═══ TAB 1 — GRAPH BUILDER ═════════════════════════ -->
+<div id="tab-builder" class="tab-panel active">
+  <div class="panel-row">
+
+    <aside class="control-panel">
+      <h3>Generator</h3>
+      <label>Type
+        <select id="gen-type">
+          <option value="erdos_renyi">Erdős–Rényi</option>
+          <option value="barabasi_albert">Barabási–Albert</option>
+          <option value="grid">Grid / Mesh</option>
+          <option value="complete">Complete K_n</option>
+        </select>
+      </label>
+      <label>Nodes (V) <input type="number" id="gen-V" value="10" min="2" max="50"/></label>
+
+      <div id="gen-extra-erdos">
+        <label>Edge Prob (p) <input type="number" id="gen-p" value="0.35" step="0.05" min="0.05" max="1"/></label>
+      </div>
+      <div id="gen-extra-ba" style="display:none">
+        <label>Attach (m) <input type="number" id="gen-m" value="2" min="1" max="8"/></label>
+      </div>
+      <div id="gen-extra-grid" style="display:none">
+        <label>Rows <input type="number" id="gen-rows" value="3" min="2" max="8"/></label>
+        <label>Cols <input type="number" id="gen-cols" value="3" min="2" max="8"/></label>
+      </div>
+
+      <label>Seed <input type="number" id="gen-seed" value="42"/></label>
+      <label class="toggle-label"><input type="checkbox" id="gen-directed" checked/> Directed</label>
+      <button class="btn primary" id="btn-generate">Generate</button>
+
+      <hr/>
+      <h3>Manual Edit</h3>
+      <div class="canvas-toolbar" style="padding:0;border:none;background:transparent;gap:4px;flex-wrap:wrap">
+        <button class="tool-btn" id="tool-select">Pan</button>
+        <button class="tool-btn" id="tool-node">+ Node</button>
+        <button class="tool-btn active" id="tool-edge">+ Edge</button>
+      </div>
+      <label>Weight <input type="number" id="manual-weight" value="1.0" step="0.5" min="0.1"/></label>
+      <button class="btn secondary" id="btn-clear-selection">Deselect</button>
+      <button class="btn danger"    id="btn-clear-graph">Clear All</button>
+
+      <hr/>
+      <h3>Stats</h3>
+      <div id="graph-stats">
+        <div class="stat"><span class="stat-val" id="stat-V">0</span><span class="stat-lbl">Nodes</span></div>
+        <div class="stat"><span class="stat-val" id="stat-E">0</span><span class="stat-lbl">Edges</span></div>
+        <div class="stat"><span class="stat-val" id="stat-D">-</span><span class="stat-lbl">Density</span></div>
+        <div class="stat"><span class="stat-val" id="stat-C">-</span><span class="stat-lbl">Directed</span></div>
+      </div>
+
+      <hr/>
+      <h3>Legend</h3>
+      <div class="node-legend">
+        <div class="legend-row"><div class="legend-dot" style="background:#8B1A1A;border-color:#EF4444"></div>Source</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#7A5A00;border-color:#EAB308"></div>Destination</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#5A1A8B;border-color:#A855F7"></div>Current</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#1A4A8A;border-color:#3B82F6"></div>Visited</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#1A6B45;border-color:#22C55E"></div>On Path</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#2A2D3E;border-color:#4A4E6A"></div>Unvisited</div>
+      </div>
+    </aside>
+
+    <main class="canvas-wrap">
+      <div class="canvas-toolbar">
+        <span id="builder-mode-label">Mode: <strong>Add Edge</strong></span>
+        <span style="margin-left:auto;font-size:0.68rem">Scroll=zoom · Drag node=move · Click 2 nodes=edge</span>
+      </div>
+      <canvas id="graph-canvas"></canvas>
+      <div class="canvas-hint">scroll to zoom · drag to pan</div>
+    </main>
+
+  </div>
+</div>
+
+<!-- ═══ TAB 2 — SIMULATE ══════════════════════════════ -->
+<div id="tab-simulate" class="tab-panel">
+  <div class="panel-row">
+
+    <aside class="control-panel">
+      <h3>Algorithm</h3>
+      <label>Select
+        <select id="sim-algo">
+          <option value="dijkstra">Dijkstra</option>
+          <option value="bellman-ford">Bellman-Ford</option>
+          <option value="floyd-warshall">Floyd-Warshall</option>
+          <option value="astar">A* (zero heuristic)</option>
+          <option value="ospf">OSPF Link-State</option>
+        </select>
+      </label>
+      <label>Source Node <input type="number" id="sim-src" value="0" min="0"/></label>
+      <label>Destination  <input type="number" id="sim-dst" value="9" min="0"/></label>
+      <button class="btn primary" id="btn-run-sim">Run</button>
+
+      <hr/>
+      <h3>Playback</h3>
+      <label>Speed (ms/step)
+        <input type="range" id="anim-speed" min="50" max="1500" value="600" step="50"/>
+        <span id="anim-speed-val" style="font-family:var(--mono);font-size:0.7rem;color:var(--muted)">600 ms</span>
+      </label>
+      <div class="anim-controls">
+        <button class="btn secondary" id="btn-anim-prev"  disabled>⏮ Prev</button>
+        <button class="btn secondary" id="btn-anim-next"  disabled>⏭ Next</button>
+        <button class="btn primary"   id="btn-anim-play"  disabled>▶ Play</button>
+        <button class="btn secondary" id="btn-anim-pause" disabled>⏸ Pause</button>
+      </div>
+      <button class="btn secondary" id="btn-anim-reset" disabled style="width:100%">↺ Reset</button>
+      <div class="step-counter">Step <span id="step-cur">0</span> / <span id="step-total">0</span></div>
+
+      <hr/>
+      <div id="sim-result-box" class="result-box" style="display:none">
+        <div class="result-row"><span>Algo</span><strong id="res-algo">-</strong></div>
+        <div class="result-row"><span>Path</span><code id="res-path">-</code></div>
+        <div class="result-row"><span>Cost</span><strong id="res-cost">-</strong></div>
+        <div class="result-row"><span>Hops</span><strong id="res-hops">-</strong></div>
+        <div class="result-row"><span>Runtime</span><strong id="res-rt">-</strong></div>
+        <div class="result-row"><span>Complexity</span><code id="res-tc">-</code></div>
+      </div>
+
+      <hr/>
+      <h3>Complexity Ref.</h3>
+      <div class="cplx-table">
+        <div class="cplx-row hdr"><span>Algo</span><span>Time</span><span>Space</span></div>
+        <div class="cplx-row"><span>Dijkstra</span><span>O((V+E)lgV)</span><span>O(V)</span></div>
+        <div class="cplx-row"><span>Bellman-F</span><span>O(V·E)</span><span>O(V)</span></div>
+        <div class="cplx-row"><span>Floyd-W</span><span>O(V³)</span><span>O(V²)</span></div>
+        <div class="cplx-row"><span>A*</span><span>O(E lgV)*</span><span>O(V)</span></div>
+        <div class="cplx-row"><span>OSPF-LS</span><span>O(V(V+E)lgV)</span><span>O(V²)</span></div>
+      </div>
+    </aside>
+
+    <main class="canvas-wrap">
+      <canvas id="sim-canvas"></canvas>
+      <div id="step-log"></div>
+    </main>
+
+  </div>
+</div>
+
+<!-- ═══ TAB 3 — COMPARE ═══════════════════════════════ -->
+<div id="tab-compare" class="tab-panel">
+  <div class="compare-header">
+    <div class="compare-controls">
+      <label>Source      <input type="number" id="cmp-src" value="0" min="0"/></label>
+      <label>Destination <input type="number" id="cmp-dst" value="9" min="0"/></label>
+      <span style="width:1px;height:20px;background:var(--line);display:inline-block"></span>
+      <label class="toggle-label"><input type="checkbox" id="cmp-dij"  checked/> Dijkstra</label>
+      <label class="toggle-label"><input type="checkbox" id="cmp-bf"   checked/> Bellman-Ford</label>
+      <label class="toggle-label"><input type="checkbox" id="cmp-fw"   checked/> Floyd-Warshall</label>
+      <label class="toggle-label"><input type="checkbox" id="cmp-as"   checked/> A*</label>
+      <label class="toggle-label"><input type="checkbox" id="cmp-ospf" checked/> OSPF</label>
+      <button class="btn primary" id="btn-compare">Compare All</button>
+    </div>
+  </div>
+  <div id="compare-grid" class="compare-grid"></div>
+  <div class="charts-row">
+    <div class="chart-card"><h3>Runtime (ms)</h3><canvas id="chart-runtime"></canvas></div>
+    <div class="chart-card"><h3>Path Cost</h3><canvas id="chart-cost"></canvas></div>
+  </div>
+</div>
+
+<!-- ═══ TAB 4 — BENCHMARK ════════════════════════════ -->
+<div id="tab-benchmark" class="tab-panel">
+  <div class="bench-controls">
+    <label>Max |V| <input type="number" id="bench-maxV" value="500" step="50" min="50" max="2000"/></label>
+    <span style="width:1px;height:20px;background:var(--line);display:inline-block"></span>
+    <label class="toggle-label"><input type="checkbox" id="bench-dij" checked/> Dijkstra</label>
+    <label class="toggle-label"><input type="checkbox" id="bench-bf"  checked/> Bellman-Ford</label>
+    <label class="toggle-label"><input type="checkbox" id="bench-fw"  checked/> Floyd-Warshall</label>
+    <button class="btn primary" id="btn-benchmark">Run Benchmark</button>
+    <span id="bench-status"></span>
+  </div>
+  <div class="charts-row single">
+    <div class="chart-card wide">
+      <h3>Empirical Runtime vs. |V|</h3>
+      <canvas id="chart-bench"></canvas>
+    </div>
+  </div>
+  <div id="bench-table-wrap"></div>
+</div>
+
+<script src="/static/js/canvas.js"></script>
+<script src="/static/js/app.js"></script>
+</body>
+</html>
